@@ -3,6 +3,7 @@ import { Icon, fmt, fmtTL, todayStr, monthFull } from '../utils'
 import { deleteTransaction, deleteInstallmentGroup, updateTransaction, setTransactionChecked } from '../dataService'
 import { useToast } from '../Toast'
 import EmptyState from '../EmptyState'
+import BankStatementModal from './BankStatementModal'
 
 // --- Kategori başına tutarlı renk üreten yardımcı.
 // Aynı kategori adı → her zaman aynı renk; göz hızlı tarama için.
@@ -37,6 +38,7 @@ export default function Transactions({ data, reload, patchTransaction }) {
   const [editTx, setEditTx] = useState(null)
   const [sortBy, setSortBy] = useState('date')   // 'date' | 'amount' | 'category'
   const [sortDir, setSortDir] = useState('desc') // 'asc' | 'desc'
+  const [showBankStatement, setShowBankStatement] = useState(false)
   // Optimistic "checked" override — DB güncellemesi sırasında tıklamanın
   // ekranda anında yansıması için yerel olarak tutuluyor.
   const [checkedOverride, setCheckedOverride] = useState({})
@@ -274,6 +276,16 @@ export default function Transactions({ data, reload, patchTransaction }) {
             </select>
           </div>
 
+          <button onClick={() => setShowBankStatement(true)} title="Banka ekstresi xlsx yükle"
+            style={{
+              padding: '8px 14px', borderRadius: 8, background: 'var(--accent)', border: '1px solid var(--accent)',
+              fontSize: 12, fontWeight: 600, color: 'white', cursor: 'pointer',
+              display: 'flex', alignItems: 'center', gap: 6
+            }}
+          >
+            <Icon name="upload" size={13}/> Banka Ekstresi Yükle
+          </button>
+
           <button onClick={handleExportCsv} title="CSV olarak indir"
             style={{
               padding: '8px 14px', borderRadius: 8, background: 'var(--bg-input)', border: '1px solid var(--line)',
@@ -284,6 +296,14 @@ export default function Transactions({ data, reload, patchTransaction }) {
             <Icon name="download" size={13}/> CSV
           </button>
         </div>
+
+        {showBankStatement && (
+          <BankStatementModal
+            data={data}
+            reload={reload}
+            onClose={() => setShowBankStatement(false)}
+          />
+        )}
 
         {/* Orta satır: kategori + ödeme filtreleri */}
         <div style={{
