@@ -26,7 +26,7 @@ function categoryColor(name) {
   return CAT_PALETTE[h % CAT_PALETTE.length]
 }
 
-export default function Transactions({ data, reload, patchTransaction }) {
+export default function Transactions({ data, reload, patchTransaction, removeTransactions }) {
   const toast = useToast()
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
@@ -158,14 +158,17 @@ export default function Transactions({ data, reload, patchTransaction }) {
       if (!choice) return
       try {
         await deleteInstallmentGroup(tx.installmentGroupId)
-        await reload()
+        // Yerel state'ten ayni gruba ait tum satirlari cikar — sayfa refresh olmasin
+        if (removeTransactions) removeTransactions(t => t.installmentGroupId === tx.installmentGroupId)
+        else await reload()
         toast.success(`${tx.installmentTotal} taksitin tamamı silindi`)
       } catch (err) { toast.error('Silme hatası: ' + err.message) }
     } else {
       if (!confirm('Bu işlemi silmek istediğine emin misin?')) return
       try {
         await deleteTransaction(tx.id)
-        await reload()
+        if (removeTransactions) removeTransactions(t => t.id === tx.id)
+        else await reload()
         toast.success('İşlem silindi')
       } catch (err) { toast.error('Silme hatası: ' + err.message) }
     }
@@ -551,7 +554,7 @@ export default function Transactions({ data, reload, patchTransaction }) {
       </div>
       )}
 
-      {editTx && <EditModal tx={editTx} data={data} onClose={() => setEditTx(null)} onSuccess={async () => { await reload(); setEditTx(null) }} />}
+      {editTx && <EditModal tx={editTx} data={data} onClose={() => setEditTx(null)} onSuccess={(updates) => { patchTransaction(editTx.id, updates); setEditTx(null) }} />}
     </div>
   )
 }
@@ -606,7 +609,14 @@ function EditModal({ tx, data, onClose, onSuccess }) {
         description: description.trim() || null,
       })
       toast.success('İşlem güncellendi')
-      onSuccess()
+      // Guncellenmiş alanlari parent'a ilet — reload yerine patchTransaction
+      // ile sadece bu satir degissin, sayfa scroll/filtre pozisyonu kalsin.
+      onSuccess({
+        type, date, amount: amt, category,
+        customer: customer.trim() || '',
+        paymentType: paymentType || '',
+        description: description.trim() || '',
+      })
     } catch (err) {
       toast.error('Hata: ' + err.message)
     } finally {

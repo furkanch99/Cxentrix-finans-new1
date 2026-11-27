@@ -123,6 +123,15 @@ function AppInner({ session }) {
     }))
   }
 
+  // Yerel state'ten islem(ler)i cikar — edit/delete sonrasi reload yerine
+  // sayfa scroll/filtre pozisyonunu korumak icin.
+  const removeTransactions = (predicate) => {
+    setData(d => ({
+      ...d,
+      transactions: d.transactions.filter(t => !predicate(t)),
+    }))
+  }
+
   if (loading) {
     return <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)' }}>
       <div style={{ textAlign: 'center' }}>
@@ -153,7 +162,7 @@ function AppInner({ session }) {
           <div className="fade-in">
             {mode === 'logic' && <LogicView data={data} />}
             {mode === 'cxentrix' && view === 'dashboard' && <Dashboard data={data} setView={setView} />}
-            {mode === 'cxentrix' && view === 'transactions' && <Transactions data={data} reload={loadAllData} patchTransaction={patchTransaction} />}
+            {mode === 'cxentrix' && view === 'transactions' && <Transactions data={data} reload={loadAllData} patchTransaction={patchTransaction} removeTransactions={removeTransactions} />}
             {mode === 'cxentrix' && view === 'installments' && <Installments data={data} />}
             {mode === 'cxentrix' && view === 'recurring' && <RecurringPayments />}
             {mode === 'cxentrix' && view === 'reports' && <Reports data={data} />}
