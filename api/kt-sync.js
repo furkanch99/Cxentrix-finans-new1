@@ -37,9 +37,12 @@ function categorize(description) {
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' })
 
-  const { days = 30, signVariant = 'path', suffix: onlySuffix } = req.body || {}
+  const { days = 30, beginDate: beginDateStr, signVariant = 'path', suffix: onlySuffix } = req.body || {}
   const endDate = new Date()
-  const beginDate = new Date(endDate.getTime() - days * 86400000)
+  // beginDate verilirse onu kullan, yoksa days geri git
+  const beginDate = beginDateStr
+    ? new Date(beginDateStr + 'T00:00:00Z')
+    : new Date(endDate.getTime() - days * 86400000)
 
   const sb = supabaseAdmin()
   const stats = { accountsFetched: 0, transactionsFetched: 0, inserted: 0, skipped: 0, errors: [] }

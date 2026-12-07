@@ -40,6 +40,8 @@ function BankSettings() {
   const [lastResult, setLastResult] = useState(null)
   const [signVariant, setSignVariant] = useState('path')
   const [days, setDays] = useState(30)
+  const [useBeginDate, setUseBeginDate] = useState(true)
+  const [beginDate, setBeginDate] = useState('2026-12-01')
 
   // URL'de ?kt=ok / ?kt=denied / ?kt=error kontrol et, toast goster, URL temizle
   useEffect(() => {
@@ -75,10 +77,13 @@ function BankSettings() {
     setSyncing(true)
     setLastResult(null)
     try {
+      const payload = useBeginDate && beginDate
+        ? { beginDate, signVariant }
+        : { days, signVariant }
       const res = await fetch('/api/kt-sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ days, signVariant }),
+        body: JSON.stringify(payload),
       })
       const data = await res.json()
       setLastResult({ ok: res.ok, data })
@@ -110,12 +115,30 @@ function BankSettings() {
 
       <div style={{ background: 'var(--bg-card)', borderRadius: 12, padding: 20, border: '1px solid var(--line)' }}>
         <h3 className="display" style={{ fontSize: 14, marginBottom: 10 }}>Senkronizasyon Seçenekleri</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: 12 }}>
-          <label>
-            <div style={{ color: 'var(--ink-muted)', marginBottom: 4 }}>Kaç gün geriden</div>
-            <input type="number" min="1" max="365" value={days} onChange={e => setDays(parseInt(e.target.value) || 30)}
-              style={{ width: '100%', padding: '8px 10px' }} />
+        <div style={{ display: 'flex', gap: 8, marginBottom: 10, fontSize: 12 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <input type="radio" checked={useBeginDate} onChange={() => setUseBeginDate(true)} />
+            Başlangıç tarihi (önerilen)
           </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <input type="radio" checked={!useBeginDate} onChange={() => setUseBeginDate(false)} />
+            Kaç gün geriden
+          </label>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: 12 }}>
+          {useBeginDate ? (
+            <label>
+              <div style={{ color: 'var(--ink-muted)', marginBottom: 4 }}>Başlangıç tarihi</div>
+              <input type="date" value={beginDate} onChange={e => setBeginDate(e.target.value)}
+                style={{ width: '100%', padding: '8px 10px' }} />
+            </label>
+          ) : (
+            <label>
+              <div style={{ color: 'var(--ink-muted)', marginBottom: 4 }}>Kaç gün geriden</div>
+              <input type="number" min="1" max="365" value={days} onChange={e => setDays(parseInt(e.target.value) || 30)}
+                style={{ width: '100%', padding: '8px 10px' }} />
+            </label>
+          )}
           <label>
             <div style={{ color: 'var(--ink-muted)', marginBottom: 4 }}>Signature algoritması</div>
             <select value={signVariant} onChange={e => setSignVariant(e.target.value)} style={{ width: '100%', padding: '8px 10px' }}>
