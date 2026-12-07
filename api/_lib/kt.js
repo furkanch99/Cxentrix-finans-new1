@@ -17,7 +17,15 @@ import { createClient } from '@supabase/supabase-js'
 export function env(name, required = true) {
   const v = process.env[name]
   if (!v && required) throw new Error(`Env variable missing: ${name}`)
-  return v
+  if (typeof v !== 'string') return v
+  // Vercel bazen ayni env'i cesitli ortamlar icin kurarken degerleri \n ile
+  // birlestirebiliyor. Tek-satir degerleri icin ilk satiri al, trim et.
+  // KT_PRIVATE_KEY cok satirli — ozel durum: ona dokunma.
+  if (name === 'KT_PRIVATE_KEY') return v
+  const lines = v.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+  // Hepsi aynı mı? Ozdeş tekrarlarsa tek al. Farklıysa da ilk satır.
+  const unique = Array.from(new Set(lines))
+  return unique[0] || v.trim()
 }
 
 export function supabaseAdmin() {
