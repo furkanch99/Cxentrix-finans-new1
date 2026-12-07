@@ -72,7 +72,14 @@ function AppInner({ session }) {
 
   const [data, setData] = useState({ transactions: [], categories: [], paymentTypes: [], paymentStatuses: [] })
   const [loading, setLoading] = useState(true)
-  const [view, setView] = useState('dashboard')
+  // Url'de ?tab=bank varsa (KT callback geri donusu) Settings sayfasina git
+  const [view, setView] = useState(() => {
+    try {
+      const u = new URLSearchParams(window.location.search)
+      if (u.get('tab') === 'bank') return 'settings'
+    } catch {}
+    return 'dashboard'
+  })
   const [showAdd, setShowAdd] = useState(false)
 
   useEffect(() => {

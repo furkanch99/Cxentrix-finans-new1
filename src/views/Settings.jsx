@@ -8,11 +8,18 @@ import { useCurrency, fmtCHF } from '../CurrencyContext'
 import { useToast } from '../Toast'
 
 export default function Settings({ data, reload }) {
-  const [tab, setTab] = useState('categories')
+  // Varsayilan tab: URL'de ?tab=bank varsa banka sekmesi (KT callback geri donusu)
+  const initialTab = (() => {
+    try {
+      const u = new URLSearchParams(window.location.search)
+      return u.get('tab') || 'categories'
+    } catch { return 'categories' }
+  })()
+  const [tab, setTab] = useState(initialTab)
   return (
     <div>
       <div style={{ display: 'flex', gap: 2, background: 'var(--bg-card)', padding: 3, borderRadius: 10, border: '1px solid var(--line)', marginBottom: 18, width: 'fit-content', flexWrap: 'wrap' }}>
-        {[{id:'categories',l:'Kategoriler'},{id:'payments',l:'Ödeme Türleri'},{id:'rates',l:'Kur Yönetimi'},{id:'fatih',l:'Fatih Karakaş'},{id:'data',l:'Veri'}].map(t => (
+        {[{id:'categories',l:'Kategoriler'},{id:'payments',l:'Ödeme Türleri'},{id:'rates',l:'Kur Yönetimi'},{id:'fatih',l:'Fatih Karakaş'},{id:'bank',l:'Banka'},{id:'data',l:'Veri'}].map(t => (
           <button key={t.id} onClick={() => setTab(t.id)} style={{ padding: '7px 14px', borderRadius: 7, fontSize: 12, fontWeight: 600, background: tab === t.id ? 'var(--accent)' : 'transparent', color: tab === t.id ? 'white' : 'var(--ink-soft)' }}>{t.l}</button>
         ))}
       </div>
@@ -20,9 +27,133 @@ export default function Settings({ data, reload }) {
       {tab === 'payments' && <PaymentsSettings data={data} reload={reload} />}
       {tab === 'rates' && <RatesSettings />}
       {tab === 'fatih' && <FatihSettings />}
+      {tab === 'bank' && <BankSettings />}
       {tab === 'data' && <DataSettings data={data} />}
     </div>
   )
+}
+
+function BankSettings() {
+  const toast = useToast()
+  const [connecting, setConnecting] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [lastResult, setLastResult] = useState(null)
+  const [signVariant, setSignVariant] = useState('path')
+  const [days, setDays] = useState(30)
+
+  // URL'de ?kt=ok / ?kt=denied / ?kt=error kontrol et, toast goster, URL temizle
+  useEffect(() => {
+    try {
+      const u = new URLSearchParams(window.location.search)
+      const kt = u.get('kt')
+      if (kt === 'ok')      toast.success('Kuveyt Türk bağlantısı kuruldu')
+      if (kt === 'denied')  toast.error('Bağlantı reddedildi: ' + (u.get('error') || ''))
+      if (kt === 'error')   toast.error('Bağlantı hatası: ' + (u.get('error') || ''))
+      if (kt) {
+        u.delete('kt'); u.delete('error'); u.delete('tab')
+        const clean = window.location.pathname + (u.toString() ? '?' + u.toString() : '')
+        window.history.replaceState({}, '', clean)
+      }
+    } catch {}
+    // eslint-disable-next-line
+  }, [])
+
+  const connect = async () => {
+    setConnecting(true)
+    try {
+      const res = await fetch('/api/kt-connect')
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'kt-connect hata')
+      window.location.href = data.url
+    } catch (err) {
+      toast.error('Bağlantı hazırlanamadı: ' + err.message)
+      setConnecting(false)
+    }
+  }
+
+  const sync = async () => {
+    setSyncing(true)
+    setLastResult(null)
+    try {
+      const res = await fetch('/api/kt-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ days, signVariant }),
+      })
+      const data = await res.json()
+      setLastResult({ ok: res.ok, data })
+      if (res.ok) toast.success(`Senk: ${data.stats?.inserted || 0} eklendi, ${data.stats?.skipped || 0} atlandı`)
+      else toast.error('Senk hatası: ' + (data.error || 'bilinmeyen'))
+    } catch (err) {
+      toast.error('Senk isteği başarısız: ' + err.message)
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  return (
+    <div style={{ display: 'grid', gap: 18, maxWidth: 700 }}>
+      <div style={{ background: 'var(--bg-card)', borderRadius: 12, padding: 20, border: '1px solid var(--line)' }}>
+        <h3 className="display" style={{ fontSize: 16, marginBottom: 6 }}>Kuveyt Türk Bağlantısı</h3>
+        <p style={{ fontSize: 12, color: 'var(--ink-muted)', marginBottom: 14 }}>
+          Önce bir kez "Bağlan"a basıp Kuveyt Türk'e yönlendirilip onay ver. Sonra "Senkronize Et" ile hesap hareketlerini çek.
+        </p>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button onClick={connect} disabled={connecting} style={btn('accent', connecting)}>
+            {connecting ? 'Yönlendiriliyor…' : '1. Bağlan'}
+          </button>
+          <button onClick={sync} disabled={syncing} style={btn('green', syncing)}>
+            {syncing ? 'Senkronize…' : '2. Senkronize Et'}
+          </button>
+        </div>
+      </div>
+
+      <div style={{ background: 'var(--bg-card)', borderRadius: 12, padding: 20, border: '1px solid var(--line)' }}>
+        <h3 className="display" style={{ fontSize: 14, marginBottom: 10 }}>Senkronizasyon Seçenekleri</h3>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: 12 }}>
+          <label>
+            <div style={{ color: 'var(--ink-muted)', marginBottom: 4 }}>Kaç gün geriden</div>
+            <input type="number" min="1" max="365" value={days} onChange={e => setDays(parseInt(e.target.value) || 30)}
+              style={{ width: '100%', padding: '8px 10px' }} />
+          </label>
+          <label>
+            <div style={{ color: 'var(--ink-muted)', marginBottom: 4 }}>Signature algoritması</div>
+            <select value={signVariant} onChange={e => setSignVariant(e.target.value)} style={{ width: '100%', padding: '8px 10px' }}>
+              <option value="path">path (/v2/accounts...)</option>
+              <option value="pathOnly">pathOnly (query hariç)</option>
+              <option value="methodPath">GET /path</option>
+              <option value="full">GET /path?query</option>
+            </select>
+          </label>
+        </div>
+        <p style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 10 }}>
+          Signature algoritması dokümanda net değil; "path" çalışmazsa diğer varyantları dene.
+        </p>
+      </div>
+
+      {lastResult && (
+        <div style={{ background: 'var(--bg-card)', borderRadius: 12, padding: 20, border: '1px solid var(--line)' }}>
+          <h3 className="display" style={{ fontSize: 14, marginBottom: 10 }}>Son Senk Sonucu</h3>
+          <pre style={{ fontSize: 10, background: 'var(--bg-input)', padding: 12, borderRadius: 6, overflow: 'auto', maxHeight: 320 }}>
+{JSON.stringify(lastResult.data, null, 2)}
+          </pre>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function btn(color, disabled) {
+  const colors = {
+    accent: { bg: 'var(--accent)', fg: 'white' },
+    green:  { bg: 'var(--green)',  fg: 'white' },
+  }
+  const c = colors[color] || colors.accent
+  return {
+    padding: '10px 20px', borderRadius: 8, fontSize: 13, fontWeight: 600,
+    background: c.bg, color: c.fg, border: 'none',
+    cursor: disabled ? 'wait' : 'pointer', opacity: disabled ? 0.6 : 1
+  }
 }
 
 function CategoriesSettings({ data, reload }) {
