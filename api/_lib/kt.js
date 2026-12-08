@@ -37,11 +37,27 @@ export function supabaseAdmin() {
 // Signature algoritmasi dokumanda tam yazilmamis — 3 yaklasim denenebilir.
 // En yaygin: RSA-SHA256(path) base64. Calismazsa diger iki varyant asagida.
 //
-// Private key \n'leri env'de genelde escape edilir — normalize.
+// Private key env'de ham base64 (PEM header yok) ya da escape'li gelebilir;
+// her iki durumda da calisacak sekilde normalize et.
 function loadPrivateKey() {
-  let pem = env('KT_PRIVATE_KEY')
+  let pem = env('KT_PRIVATE_KEY').trim()
   if (!pem.includes('\n')) pem = pem.replace(/\\n/g, '\n')
-  return pem
+
+  // Header varsa oldugu gibi birak
+  if (pem.includes('BEGIN')) return pem
+
+  // Header yok — ham base64 olarak gelmis. 64 karakterlik satirlara sar,
+  // hem PKCS#1 hem PKCS#8 header'larini dene.
+  const body = pem.replace(/\s/g, '')
+  const wrapped = body.match(/.{1,64}/g).join('\n')
+
+  const pkcs1 = `-----BEGIN RSA PRIVATE KEY-----\n${wrapped}\n-----END RSA PRIVATE KEY-----\n`
+  try { crypto.createPrivateKey(pkcs1); return pkcs1 } catch {}
+
+  const pkcs8 = `-----BEGIN PRIVATE KEY-----\n${wrapped}\n-----END PRIVATE KEY-----\n`
+  try { crypto.createPrivateKey(pkcs8); return pkcs8 } catch {}
+
+  throw new Error('KT_PRIVATE_KEY parse failed in both PKCS#1 and PKCS#8 formats')
 }
 
 export function signPath(path) {
