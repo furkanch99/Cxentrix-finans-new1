@@ -150,12 +150,20 @@ export async function callApi(path, accessToken, { signVariant = 'path' } = {}) 
 export async function getValidToken(sb) {
   const { data, error } = await sb.from('kt_tokens').select('*').eq('id', 1).maybeSingle()
   if (error) throw error
-  if (!data?.refresh_token) throw new Error('Kuveyt Turk bagli degil — once /kt-callback ile baglan')
+  if (!data) throw new Error('Kuveyt Turk bagli degil — once /kt-callback ile baglan')
+  if (!data.access_token) throw new Error('Kuveyt Turk access_token yok — yeniden bagan')
 
   const now = Date.now()
   const expiresAt = data.expires_at ? new Date(data.expires_at).getTime() : 0
-  // 60 saniye marj
-  if (data.access_token && expiresAt - 60_000 > now) return data.access_token
+  const isValid = expiresAt - 60_000 > now
+
+  // Access token hala gecerli ise direkt kullan
+  if (isValid) return data.access_token
+
+  // Expired: refresh_token varsa yenile, yoksa kullaniciyi yeniden baglanmaya yolla
+  if (!data.refresh_token) {
+    throw new Error('Access token expired ve refresh_token yok — "Baglan" butonuna tekrar tikla')
+  }
 
   const t = await refreshAccessToken(data.refresh_token)
   const newExpires = new Date(now + (t.expires_in || 3600) * 1000)
