@@ -37,7 +37,7 @@ function categorize(description) {
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' })
 
-  const { days = 30, beginDate: beginDateStr, signVariant = 'path', suffix: onlySuffix } = req.body || {}
+  const { days = 30, beginDate: beginDateStr, signVariant = 'path', suffix: onlySuffix, suffixes: bodySuffixes } = req.body || {}
   const endDate = new Date()
   // beginDate verilirse onu kullan, yoksa days geri git
   const beginDate = beginDateStr
@@ -50,25 +50,17 @@ export default async function handler(req, res) {
   try {
     const token = await getValidToken(sb)
 
-    // 1. Hesap listesini al
-    const accRes = await callApi('/v2/accounts', token, { signVariant })
-    if (!accRes.ok) {
-      return res.status(502).json({ error: 'Account list failed', status: accRes.status, body: accRes.text.slice(0, 500), signVariant })
-    }
-    const accounts = accRes.body?.value?.accounts || accRes.body?.accounts || []
-    stats.accountsFetched = accounts.length
-    if (accounts.length === 0) {
-      return res.status(200).json({ ok: true, note: 'Hic hesap donmedi', raw: accRes.body, stats })
-    }
+    // TPP v2'de hesap LISTESI endpoint'i yok — sadece /v2/accounts/{suffix}.
+    // Suffix listesini body'den al, yoksa test musterisinin suffix'lerini kullan.
+    const suffixesToTry = onlySuffix
+      ? [Number(onlySuffix)]
+      : (Array.isArray(bodySuffixes) && bodySuffixes.length > 0
+          ? bodySuffixes.map(Number)
+          : [1, 101, 103])
+    stats.accountsFetched = suffixesToTry.length
 
-    // Opsiyonel: sadece belirli suffix
-    const targetAccounts = onlySuffix
-      ? accounts.filter(a => Number(a.suffix) === Number(onlySuffix))
-      : accounts
-
-    // 2. Her hesap icin transactions
-    for (const acc of targetAccounts) {
-      const suffix = acc.suffix
+    // Her hesap icin transactions
+    for (const suffix of suffixesToTry) {
       const path = `/v2/accounts/${suffix}/transactions?beginDate=${ymd(beginDate)}&endDate=${ymd(endDate)}&itemCount=1000`
       const txRes = await callApi(path, token, { signVariant })
       if (!txRes.ok) {
