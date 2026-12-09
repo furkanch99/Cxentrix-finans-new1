@@ -60,8 +60,10 @@ export default async function handler(req, res) {
     stats.accountsFetched = suffixesToTry.length
 
     // Her hesap icin transactions
+    // Doc: GET /v3/accounts/{suffix}/transactions?BeginDate=YYYY-MM-DD&EndDate=YYYY-MM-DD
+    // Scope: accounts
     for (const suffix of suffixesToTry) {
-      const path = `/v2/accounts/${suffix}/transactions?beginDate=${ymd(beginDate)}&endDate=${ymd(endDate)}&itemCount=1000`
+      const path = `/v3/accounts/${suffix}/transactions?BeginDate=${ymd(beginDate)}&EndDate=${ymd(endDate)}`
       const txRes = await callApi(path, token, { signVariant })
       if (!txRes.ok) {
         stats.errors.push({ suffix, status: txRes.status, body: txRes.text.slice(0, 300) })

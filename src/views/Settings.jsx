@@ -38,7 +38,7 @@ function BankSettings() {
   const [connecting, setConnecting] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [lastResult, setLastResult] = useState(null)
-  const [signVariant, setSignVariant] = useState('path')
+  const [signVariant, setSignVariant] = useState('tokenQuery')
   const [days, setDays] = useState(30)
   const [useBeginDate, setUseBeginDate] = useState(true)
   const [beginDate, setBeginDate] = useState('2026-12-01')
@@ -142,7 +142,8 @@ function BankSettings() {
           <label>
             <div style={{ color: 'var(--ink-muted)', marginBottom: 4 }}>Signature algoritması</div>
             <select value={signVariant} onChange={e => setSignVariant(e.target.value)} style={{ width: '100%', padding: '8px 10px' }}>
-              <option value="path">path (/v2/accounts...)</option>
+              <option value="tokenQuery">token+query (KT dokümanı)</option>
+              <option value="path">path</option>
               <option value="pathOnly">pathOnly (query hariç)</option>
               <option value="methodPath">GET /path</option>
               <option value="full">GET /path?query</option>
@@ -150,7 +151,7 @@ function BankSettings() {
           </label>
         </div>
         <p style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 10 }}>
-          Signature algoritması dokümanda net değil; "path" çalışmazsa diğer varyantları dene.
+          KT dokümanı: SHA256RSA(privateKey, accessToken + queryString). "token+query" default.
         </p>
       </div>
 

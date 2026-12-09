@@ -83,6 +83,16 @@ export function signFull(method, path, query = '') {
   return sig.toString('base64')
 }
 
+// Varyant 4 (resmi KT dokumanina gore):
+//   SHA256RSA(privateKey, accessToken + queryString)
+//   GET icin query string '?' karakteri dahil edilir
+export function signTokenQuery(accessToken, query = '') {
+  const key = loadPrivateKey()
+  const payload = String(accessToken || '') + String(query || '')
+  const sig = crypto.sign('RSA-SHA256', Buffer.from(payload, 'utf8'), key)
+  return sig.toString('base64')
+}
+
 // OAuth akisi
 
 export function buildAuthorizeUrl(state) {
@@ -135,23 +145,25 @@ export async function refreshAccessToken(refreshToken) {
 }
 
 // API cagrisi. GET endpoint icin. Hangi signature varyanti kullanilacagi
-// signVariant parametresi ile. Varsayilan 'path' (varyant 1).
-export async function callApi(path, accessToken, { signVariant = 'path' } = {}) {
+// signVariant parametresi ile. Varsayilan 'tokenQuery' (KT dokumanina gore).
+export async function callApi(path, accessToken, { signVariant = 'tokenQuery' } = {}) {
   const url = env('KT_GATEWAY_URL') + path
   const query = path.includes('?') ? path.slice(path.indexOf('?')) : ''
   const pathOnly = query ? path.slice(0, path.indexOf('?')) : path
 
   let signature
-  if (signVariant === 'path')         signature = signPath(path)
-  else if (signVariant === 'pathOnly') signature = signPath(pathOnly)
-  else if (signVariant === 'methodPath') signature = signMethodPath('GET', pathOnly)
-  else if (signVariant === 'full')    signature = signFull('GET', pathOnly, query)
+  if (signVariant === 'tokenQuery')      signature = signTokenQuery(accessToken, query)
+  else if (signVariant === 'path')        signature = signPath(path)
+  else if (signVariant === 'pathOnly')    signature = signPath(pathOnly)
+  else if (signVariant === 'methodPath')  signature = signMethodPath('GET', pathOnly)
+  else if (signVariant === 'full')        signature = signFull('GET', pathOnly, query)
   else throw new Error(`Unknown signVariant: ${signVariant}`)
 
   const res = await fetch(url, {
     method: 'GET',
     headers: {
       'Accept':        'application/json',
+      'Content-Type':  'application/json',
       'Authorization': `Bearer ${accessToken}`,
       'Signature':     signature,
     },
